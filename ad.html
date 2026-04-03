@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>File Store Bot - Monetag Ad</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: var(--tg-theme-bg-color, #ffffff);
+            color: var(--tg-theme-text-color, #000000);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            text-align: center;
+            max-width: 400px;
+            width: 100%;
+        }
+        
+        .loader {
+            width: 50px;
+            height: 50px;
+            border: 3px solid var(--tg-theme-hint-color, #999);
+            border-top: 3px solid var(--tg-theme-button-color, #2481cc);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .message {
+            margin-top: 20px;
+            font-size: 16px;
+            color: var(--tg-theme-hint-color, #666);
+        }
+        
+        .button {
+            background: var(--tg-theme-button-color, #2481cc);
+            color: var(--tg-theme-button-text-color, #ffffff);
+            border: none;
+            padding: 12px 24px;
+            border-radius: 10px;
+            font-size: 16px;
+            margin-top: 20px;
+            cursor: pointer;
+            width: 100%;
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        .success {
+            color: green;
+            font-size: 48px;
+            margin: 20px 0;
+        }
+        
+        .ad-option {
+            background: var(--tg-theme-secondary-bg-color, #f0f0f0);
+            padding: 15px;
+            border-radius: 12px;
+            margin: 10px 0;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        
+        .ad-option:hover {
+            transform: scale(1.02);
+        }
+        
+        .reward-badge {
+            background: gold;
+            color: black;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            display: inline-block;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container" id="app">
+        <!-- Loading State -->
+        <div id="loadingState">
+            <div class="loader"></div>
+            <div class="message">⏳ Loading...</div>
+        </div>
+        
+        <!-- Ad Selection State -->
+        <div id="adSelectionState" class="hidden">
+            <div class="message">📢 Watch an ad to get your file:</div>
+            
+            <div class="ad-option" onclick="showRewardedInterstitial()">
+                <div class="reward-badge">🎁 REWARD</div>
+                <strong>Rewarded Interstitial</strong>
+                <div style="font-size: 12px; margin-top: 5px;">Full screen ad • Get reward</div>
+            </div>
+            
+            <div class="ad-option" onclick="showRewardedPopup()">
+                <div class="reward-badge">🎁 REWARD</div>
+                <strong>Rewarded Pop Up</strong>
+                <div style="font-size: 12px; margin-top: 5px;">Popup ad • Fast</div>
+            </div>
+            
+            <div class="ad-option" onclick="showInAppInterstitial()">
+                <strong>In-App Interstitial</strong>
+                <div style="font-size: 12px; margin-top: 5px;">Auto ad • Shows 2 times</div>
+            </div>
+        </div>
+        
+        <!-- Ad Showing State -->
+        <div id="adState" class="hidden">
+            <div class="loader"></div>
+            <div class="message">🎬 Showing ad... Please wait</div>
+        </div>
+        
+        <!-- Success State -->
+        <div id="successState" class="hidden">
+            <div class="success">✅</div>
+            <div class="message">Ad completed! You will receive your file now</div>
+        </div>
+        
+        <!-- Error State -->
+        <div id="errorState" class="hidden">
+            <div class="message">❌ Something went wrong. Please try again.</div>
+            <button class="button" onclick="closeApp()">Close</button>
+        </div>
+    </div>
+
+    <!-- Monetag SDK -->
+    <script src='//libtl.com/sdk.js' data-zone='10823122' data-sdk='show_10823122'></script>
+
+    <script>
+        let tg = window.Telegram.WebApp;
+        tg.expand();
+        
+        // Get file code from URL
+        let fileCode = tg.initDataUnsafe.start_param || 'unknown';
+        
+        // Send message to bot
+        function sendToBot(status, fileCode) {
+            tg.sendData(JSON.stringify({
+                status: status,
+                file_code: fileCode
+            }));
+        }
+        
+        // When ad succeeds
+        function onAdSuccess() {
+            document.getElementById('adState').classList.add('hidden');
+            document.getElementById('successState').classList.remove('hidden');
+            
+            // Tell bot ad completed
+            sendToBot('ad_completed', fileCode);
+            
+            // Close app after 2 seconds
+            setTimeout(() => {
+                tg.close();
+            }, 2000);
+        }
+        
+        // When ad fails
+        function onAdError(error) {
+            console.error('Ad error:', error);
+            document.getElementById('adState').classList.add('hidden');
+            document.getElementById('errorState').classList.remove('hidden');
+            sendToBot('ad_error', fileCode);
+        }
+        
+        // 1. Rewarded Interstitial
+        window.showRewardedInterstitial = function() {
+            document.getElementById('adSelectionState').classList.add('hidden');
+            document.getElementById('adState').classList.remove('hidden');
+            
+            try {
+                show_10823122().then(() => {
+                    onAdSuccess();
+                }).catch((error) => {
+                    onAdError(error);
+                });
+            } catch(e) {
+                onAdError(e);
+            }
+        };
+        
+        // 2. Rewarded Pop Up (same function, Monetag handles it)
+        window.showRewardedPopup = function() {
+            document.getElementById('adSelectionState').classList.add('hidden');
+            document.getElementById('adState').classList.remove('hidden');
+            
+            try {
+                show_10823122().then(() => {
+                    onAdSuccess();
+                }).catch((error) => {
+                    onAdError(error);
+                });
+            } catch(e) {
+                onAdError(e);
+            }
+        };
+        
+        // 3. In-App Interstitial
+        window.showInAppInterstitial = function() {
+            document.getElementById('adSelectionState').classList.add('hidden');
+            document.getElementById('adState').classList.remove('hidden');
+            
+            try {
+                show_10823122({ 
+                    type: 'inApp', 
+                    inAppSettings: { 
+                        frequency: 2, 
+                        capping: 0.1, 
+                        interval: 30, 
+                        timeout: 5, 
+                        everyPage: false 
+                    } 
+                });
+                
+                setTimeout(() => {
+                    onAdSuccess();
+                }, 5000);
+                
+            } catch(e) {
+                onAdError(e);
+            }
+        };
+        
+        // Close app
+        function closeApp() {
+            tg.close();
+        }
+        
+        // Show ad selection after loading
+        setTimeout(() => {
+            document.getElementById('loadingState').classList.add('hidden');
+            document.getElementById('adSelectionState').classList.remove('hidden');
+        }, 1000);
+    </script>
+</body>
+</html>
